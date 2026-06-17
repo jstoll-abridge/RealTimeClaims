@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Abridge × CignaTRUE — Live Demo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, sans-serif; background: #f3f4f6; height: 100vh; display: flex; overflow: hidden; }
+
+  .sidebar { width: 36px; background: #1a1a2e; display: flex; flex-direction: column; align-items: center; padding: 12px 0; flex-shrink: 0; }
+  .sidebar-worklist { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 9px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #9ca3af; margin-top: 8px; }
+  .sidebar-icons { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding-bottom: 8px; }
+  .sidebar-icon { width: 22px; height: 22px; border-radius: 4px; background: #374151; }
+  .sidebar-icon.active { background: #3b82f6; }
+
+  .app { flex: 1; display: flex; overflow: hidden; background: #fff; }
+
+  /* ── Left panel ── */
+  .left-panel { width: 50%; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; }
+  .patient-bar { padding: 10px 16px; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; }
+  .patient-name { font-size: 18px; font-weight: 600; color: #111827; }
+  .patient-bar-right { display: flex; align-items: center; gap: 8px; }
+  .btn-dictate { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn-rating { border: 1px solid #d1d5db; border-radius: 6px; padding: 4px 8px; font-size: 12px; background: #fff; cursor: pointer; font-family: inherit; }
+  .note-tabs { display: flex; padding: 0 16px; border-bottom: 1px solid #e5e7eb; align-items: center; }
+  .note-tab { padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+  .note-tab.active { color: #fff; background: #2563eb; border-radius: 4px 4px 0 0; }
+  .redraft-btn { margin-left: auto; font-size: 11px; font-weight: 600; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; padding: 4px 10px; cursor: pointer; background: #fff; font-family: inherit; }
+  .note-content { flex: 1; overflow-y: auto; padding: 16px 20px; }
+  .note-visit-type { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 14px; }
+  .note-section { margin-bottom: 13px; }
+  .note-section-title { font-size: 12px; font-weight: 700; color: #111827; margin-bottom: 3px; }
+  .note-section-body { font-size: 12px; color: #374151; line-height: 1.65; }
+  .note-section-body.placeholder { color: #9ca3af; font-style: italic; }
+  .note-tag { display: inline; background: #fef3c7; border-radius: 2px; padding: 0 3px; transition: background 1s, color .5s; }
+  .note-tag.applied { background: #d1fae5; }
+  .note-tag.resolved { background: #d1fae5; }
+  .note-bottom-bar { padding: 10px 16px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; }
+  .star-row { display: flex; gap: 4px; }
+  .star { font-size: 16px; color: #d1d5db; }
+  .note-bottom-right { display: flex; align-items: center; gap: 8px; }
+  .pronouns-btn { font-size: 11px; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; padding: 4px 8px; cursor: pointer; background: #fff; font-family: inherit; }
+  .copy-btn { font-size: 11px; font-weight: 600; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; padding: 5px 12px; cursor: pointer; background: #fff; font-family: inherit; }
+  .done-btn { font-size: 11px; font-weight: 600; color: #fff; background: #111827; border: none; border-radius: 4px; padding: 5px 14px; cursor: pointer; font-family: inherit; }
+
+  /* ── Right panel ── */
+  .right-panel { width: 50%; display: flex; flex-direction: column; }
+  .ai-tabs { display: flex; border-bottom: 1px solid #e5e7eb; padding: 0 12px; background: #fff; }
+  .ai-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; font-size: 10px; color: #6b7280; font-weight: 500; }
+  .ai-tab.active { color: #2563eb; border-bottom-color: #2563eb; }
+  .ai-content { flex: 1; overflow-y: auto; padding: 14px; background: #fff; }
+
+  /* ── Trigger ── */
+  .ct-trigger-btn { width: 100%; padding: 11px 16px; border-radius: 8px; border: 1.5px solid #006DB7; background: #fff; color: #006DB7; font-size: 12.5px; font-weight: 700; font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; letter-spacing: .02em; margin-bottom: 14px; transition: background .15s, color .15s; }
+  .ct-trigger-btn:hover { background: #006DB7; color: #fff; }
+
+  /* ── Spinner ── */
+  .ct-checking { display: none; align-items: center; gap: 8px; padding: 10px 14px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 12px; font-size: 12px; color: #374151; }
+  .ct-checking.visible { display: flex; }
+  .spinner { width: 13px; height: 13px; border: 2px solid #d1d5db; border-top-color: #006DB7; border-radius: 50%; animation: spin .6s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Section label ── */
+  .ct-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #6b7280; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+  .ct-section-label span { font-weight: 400; color: #9ca3af; }
+
+  /* ── CDS cards — neutral/gray (no color) ── */
+  .cds-card { border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; overflow: hidden; opacity: 0; transform: translateY(-8px); transition: opacity .4s, transform .4s; }
+  .cds-card.visible { opacity: 1; transform: translateY(0); }
+  .cds-header { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; transition: background .4s; }
+  .cds-header.applied { background: #f3f4f6; }
+  .cds-title { font-size: 11px; font-weight: 600; color: #374151; display: flex; align-items: center; gap: 6px; }
+  .cds-badge { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 10px; letter-spacing: .05em; text-transform: uppercase; background: #e5e7eb; color: #6b7280; }
+  .cds-badge.applied { background: #111827; color: #fff; }
+  .cds-body { padding: 10px 12px; display: flex; align-items: flex-start; gap: 12px; }
+  .cds-text { font-size: 12px; color: #374151; line-height: 1.55; flex: 1; }
+  .cds-text .from { color: #9ca3af; font-weight: 600; font-family: monospace; font-size: 11px; text-decoration: line-through; }
+  .cds-text .to { color: #111827; font-weight: 700; font-family: monospace; font-size: 11px; }
+  .cds-text .dim { font-size: 10.5px; color: #9ca3af; }
+  .cds-undo { font-size: 10px; color: #9ca3af; cursor: pointer; text-decoration: underline; white-space: nowrap; margin-top: 2px; }
+  .cds-undo:hover { color: #6b7280; }
+
+  /* ── CignaTRUE action card ── */
+  .ct-divider { border: none; border-top: 1px dashed #e5e7eb; margin: 12px 0; }
+  .ct-action-card { border: 1.5px solid #006DB7; border-radius: 8px; overflow: hidden; opacity: 0; transform: translateY(-8px); transition: opacity .45s, transform .45s; }
+  .ct-action-card.visible { opacity: 1; transform: translateY(0); }
+  .ct-action-header { padding: 9px 14px; background: #006DB7; display: flex; align-items: center; justify-content: space-between; transition: background .6s; }
+  .ct-action-header.resolved { background: #059669; }
+  .ct-action-logo { color: #fff; font-size: 12px; font-weight: 700; }
+  .ct-action-sub { color: rgba(255,255,255,.65); font-size: 9px; letter-spacing: .06em; text-transform: uppercase; margin-top: 1px; }
+  .ct-action-badge { font-size: 9px; font-weight: 700; padding: 3px 9px; border-radius: 3px; letter-spacing: .05em; text-transform: uppercase; background: #fbbf24; color: #78350f; }
+  .ct-action-badge.clean { background: #10b981; color: #fff; }
+  .ct-action-body { padding: 12px 14px; background: #f0f7ff; }
+  .ct-finding-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #006DB7; margin-bottom: 5px; }
+  .ct-finding-text { font-size: 12.5px; color: #1e3a5f; line-height: 1.6; margin-bottom: 10px; }
+  .ct-finding-text .code { font-family: monospace; font-weight: 700; font-size: 11.5px; background: #dbeafe; padding: 1px 4px; border-radius: 3px; }
+  .ct-risk-row { display: flex; align-items: flex-start; gap: 8px; background: #fff3cd; border: 1px solid #fde68a; border-radius: 6px; padding: 9px 11px; margin-bottom: 10px; }
+  .ct-risk-icon { font-size: 14px; flex-shrink: 0; }
+  .ct-risk-text { font-size: 11.5px; color: #78350f; line-height: 1.55; }
+  .ct-risk-text strong { font-weight: 700; }
+  .ct-checklist { margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .ct-check-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; cursor: pointer; transition: border-color .2s, background .2s; }
+  .ct-check-item:hover { border-color: #006DB7; background: #f0f7ff; }
+  .ct-check-item.checked { border-color: #059669; background: #f0fdf4; }
+  .ct-check-item input[type="checkbox"] { margin-top: 1px; accent-color: #059669; width: 13px; height: 13px; flex-shrink: 0; cursor: pointer; }
+  .ct-check-label { font-size: 11.5px; color: #374151; line-height: 1.45; }
+  .ct-check-item.checked .ct-check-label { color: #065f46; }
+  .ct-action-btn { width: 100%; padding: 9px; border: none; border-radius: 6px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; background: #9ca3af; color: #fff; transition: background .2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .ct-action-btn.ready { background: #006DB7; cursor: pointer; }
+  .ct-action-btn.ready:hover { background: #005a96; }
+  .ct-action-btn:disabled { background: #059669; cursor: default; }
+  .ct-success-msg { display: none; align-items: center; gap: 7px; padding: 8px 11px; background: #d1fae5; border-radius: 6px; font-size: 12px; color: #065f46; font-weight: 500; margin-top: 8px; }
+
+  /* ── AI prompts — always visible ── */
+  .ai-divider { border: none; border-top: 1px solid #e5e7eb; margin: 14px 0 12px; }
+  .ai-header h3 { font-size: 13px; font-weight: 600; color: #111827; margin-bottom: 4px; }
+  .ai-header p { font-size: 11.5px; color: #6b7280; line-height: 1.6; }
+  .ai-header p a { color: #2563eb; text-decoration: none; }
+  .ai-prompts { margin-top: 10px; }
+  .ai-prompt { font-size: 12px; color: #2563eb; padding: 7px 0; border-bottom: 1px solid #f3f4f6; cursor: pointer; line-height: 1.4; }
+
+  /* ── Input ── */
+  .ai-input-bar { padding: 10px 14px; border-top: 1px solid #e5e7eb; background: #fff; }
+  .ai-encounter-tag { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #6b7280; margin-bottom: 6px; justify-content: flex-end; }
+  .ai-encounter-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
+  .ai-input-row { display: flex; align-items: center; gap: 8px; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 12px; }
+  .ai-input-row input { flex: 1; border: none; outline: none; font-size: 12px; font-family: inherit; background: transparent; }
+  .ai-input-row input::placeholder { color: #9ca3af; }
+  .ai-disclaimer { font-size: 9px; color: #9ca3af; text-align: center; margin-top: 6px; line-height: 1.4; }
+
+  /* ── Step bar ── */
+  .step-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; border-radius: 24px; padding: 8px 20px; font-size: 11px; font-weight: 500; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.3); z-index: 100; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+  .step-bar.visible { opacity: 1; }
+  .step-dot { width: 6px; height: 6px; border-radius: 50%; background: #6b7280; transition: background .3s; flex-shrink: 0; }
+  .step-dot.done { background: #10b981; }
+  .step-dot.active { background: #3b82f6; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-worklist">Worklist</div>
+  <div class="sidebar-icons">
+    <div class="sidebar-icon active"></div>
+    <div class="sidebar-icon"></div>
+    <div class="sidebar-icon"></div>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- LEFT: Clinical Note -->
+  <div class="left-panel">
+    <div class="patient-bar">
+      <div class="patient-name">Andrew</div>
+      <div class="patient-bar-right">
+        <button class="btn-dictate">DICTATE</button>
+        <button class="btn-rating">4 ▾</button>
+      </div>
+    </div>
+    <div class="note-tabs">
+      <div class="note-tab active">Clinical Note</div>
+      <div class="note-tab">Patient Summary (PVS)</div>
+      <button class="redraft-btn">REDRAFT</button>
+    </div>
+
+    <div class="note-content">
+      <div class="note-visit-type">Emergency Medicine Visit ▾</div>
+
+      <div class="note-section">
+        <div class="note-section-title">History of Present Illness</div>
+        <div class="note-section-body">The patient, with a history of chronic systolic heart failure and chronic kidney disease (most recent eGFR 32 mL/min/1.73m²), presents with progressively worsening shortness of breath over the past 3 days. Symptoms are worse with exertion, accompanied by new bilateral lower-extremity swelling and an approximate 4 lb weight gain since their last visit. They deny chest pain and fevers.<br><br>They are on furosemide 40 mg daily, Entresto, and carvedilol, and report missing several doses of furosemide this week. Metformin is continued at reduced dose given reduced renal function, with eGFR monitored at each visit.</div>
+      </div>
+
+      <div class="note-section">
+        <div class="note-section-title">Past Medical History</div>
+        <div class="note-section-body">- Chronic systolic heart failure<br>- Chronic kidney disease (eGFR baseline 30–35 mL/min/1.73m²)<br>- Type 2 diabetes mellitus<br>- Hypertension</div>
+      </div>
+
+      <div class="note-section">
+        <div class="note-section-title">Social History</div>
+        <div class="note-section-body placeholder">Click to add content to this section</div>
+      </div>
+
+      <div class="note-section">
+        <div class="note-section-title">Medications</div>
+        <div class="note-section-body">- Furosemide 40 mg daily (missed several doses this week)<br>- Sacubitril/valsartan (Entresto) 49/51 mg twice daily<br>- Carvedilol 12.5 mg twice daily<br>- Metformin 500 mg daily (dose-reduced; eGFR 32 — hold if contrast ordered)</div>
+      </div>
+
+      <div class="note-section">
+        <div class="note-section-title">Physical Exam</div>
+        <div class="note-section-body">MEASUREMENTS: Weight up approximately 4 lbs from last visit.<br>CHEST: Bibasilar crackles present<br>CARDIOVASCULAR: JVD present at 45°<br>EXTREMITIES: 2+ pitting edema to the knees bilaterally</div>
+      </div>
+
+      <div class="note-section">
+        <div class="note-section-title">Medical Decision Making</div>
+        <div class="note-section-body">Patient with chronic systolic heart failure and underlying CKD (eGFR 32 mL/min/1.73m²) presents with acute decompensation in the setting of diuretic non-adherence. Renal function monitored closely — nephrotoxins held, contrast avoided.<br><br>
+        Acute on chronic systolic heart failure exacerbation<br>
+        - Increase furosemide to 80 mg IV<br>
+        - Order BMP, BNP, creatinine<br>
+        - Hold metformin pending renal response<br>
+        - Follow up in 3 to 5 days with repeat renal panel<br><br>
+        <span id="monitoring-note"></span>
+        <strong>Diagnoses:</strong><br>
+        I50.32 — Chronic systolic (congestive) heart failure<br>
+        <span id="ckd-code" class="note-tag">N18.9 — Chronic kidney disease, unspecified</span><br>
+        E&amp;M Level: <span id="em-code" class="note-tag">99214</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="note-bottom-bar">
+      <div class="star-row"><span class="star">☆</span><span class="star">☆</span><span class="star">☆</span><span class="star">☆</span><span class="star">☆</span></div>
+      <div class="note-bottom-right">
+        <button class="pronouns-btn">THEY/THEM ▲</button>
+        <button class="copy-btn">COPY ALL</button>
+        <button class="done-btn">MARK AS DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Abridge AI -->
+  <div class="right-panel">
+    <div class="ai-tabs">
+      <div class="ai-tab active"><span>𝗔</span><br><span>Abridge AI</span></div>
+      <div class="ai-tab"><span>📄</span><br><span>Transcript</span></div>
+      <div class="ai-tab"><span>🔍</span><br><span>Visit Dx</span></div>
+      <div class="ai-tab"><span>📋</span><br><span>Service Sum.</span></div>
+      <div class="ai-tab"><span>📑</span><br><span>Orders</span></div>
+    </div>
+
+    <div class="ai-content">
+
+      <!-- Trigger -->
+      <div id="trigger-wrap">
+        <button class="ct-trigger-btn" onclick="startAnalysis()">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
+          Run CignaTRUE Claim Analysis
+        </button>
+      </div>
+
+      <!-- Spinner -->
+      <div class="ct-checking" id="ct-checking">
+        <div class="spinner"></div>
+        <span>CignaTRUE® running pre-submission check on pro forma 837P…</span>
+      </div>
+
+      <!-- CDS section -->
+      <div id="cds-section" style="display:none; margin-bottom:12px;">
+        <div class="ct-section-label">Coding Guidance <span>auto-applied from note</span></div>
+
+        <!-- CDS Card 1: CKD coding -->
+        <div class="cds-card" id="cds-1">
+          <div class="cds-header" id="cds-header-1">
+            <div class="cds-title">📋 Diagnosis Specificity</div>
+            <div class="cds-badge" id="cds-badge-1">Applying…</div>
+          </div>
+          <div class="cds-body">
+            <div class="cds-text">
+              eGFR 32 documented → <span class="from">N18.9</span> updated to <span class="to">N18.32</span> (CKD Stage 3b)<br>
+              <span class="dim">Mapped from documented eGFR 32 mL/min/1.73m²</span>
+            </div>
+            <div class="cds-undo">undo</div>
+          </div>
+        </div>
+
+        <!-- CDS Card 2: E&M level -->
+        <div class="cds-card" id="cds-2">
+          <div class="cds-header" id="cds-header-2">
+            <div class="cds-title">📊 Level of Service</div>
+            <div class="cds-badge" id="cds-badge-2">Applying…</div>
+          </div>
+          <div class="cds-body">
+            <div class="cds-text">
+              3 chronic conditions with acute exacerbation → <span class="from">99214</span> updated to <span class="to">99215</span><br>
+              <span class="dim">High-complexity MDM — meets AMA 2023 threshold</span>
+            </div>
+            <div class="cds-undo">undo</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CignaTRUE action -->
+      <div id="ct-action-section" style="display:none;">
+        <div class="ct-divider"></div>
+        <div class="ct-section-label" style="margin-bottom:8px;">CignaTRUE® Claim Review <span>requires your input</span></div>
+
+        <div class="ct-action-card" id="ct-action-card">
+          <div class="ct-action-header" id="ct-action-header">
+            <div>
+              <div class="ct-action-logo">CIGNA &nbsp;<span style="font-weight:400;font-size:10px;opacity:.75">CignaTRUE®</span></div>
+              <div class="ct-action-sub">Documentation · Medical Necessity</div>
+            </div>
+            <div class="ct-action-badge" id="ct-action-badge">ACTION REQUIRED</div>
+          </div>
+          <div class="ct-action-body">
+            <div class="ct-finding-label">Claim Best Practice</div>
+            <div class="ct-finding-text">IV diuresis is planned for a patient with <span class="code">CKD Stage 3b</span>. The clinical plan is documented — but the note does not explicitly state the rationale for monitoring renal function during diuresis.</div>
+            <div class="ct-risk-row">
+              <div class="ct-risk-icon">⚠</div>
+              <div class="ct-risk-text"><strong>Pend risk:</strong> If Cigna requests records, the absence of explicit monitoring rationale may not support medical necessity for IV diuresis in a CKD patient. One sentence resolves this.</div>
+            </div>
+            <div class="ct-checklist">
+              <label class="ct-check-item" id="chk-wrap-1">
+                <input type="checkbox" id="chk1" onchange="onCheck()">
+                <span class="ct-check-label">Serial BMP and creatinine ordered — baseline plus q12–24h during IV diuresis</span>
+              </label>
+              <label class="ct-check-item" id="chk-wrap-2">
+                <input type="checkbox" id="chk2" onchange="onCheck()">
+                <span class="ct-check-label">Urine output monitoring documented in plan</span>
+              </label>
+              <label class="ct-check-item" id="chk-wrap-3">
+                <input type="checkbox" id="chk3" onchange="onCheck()">
+                <span class="ct-check-label">Hold / dose-adjustment parameters for nephrotoxins noted (metformin, contrast)</span>
+              </label>
+            </div>
+            <button class="ct-action-btn" id="ct-btn" onclick="resolveAction()" disabled>
+              <span id="ct-btn-text">Confirm Renal Monitoring Plan Documented</span>
+            </button>
+            <div class="ct-success-msg" id="ct-success">✓ Confirmed — monitoring rationale added. Claim ready for submission.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI prompts — always visible -->
+      <div class="ai-divider"></div>
+      <div class="ai-header">
+        <h3>Context-aware clinical insights, right where care happens</h3>
+        <p>Abridge synthesizes <strong>current conversation</strong> and trusted <a href="#">UpToDate®</a> guidance.</p>
+      </div>
+      <div class="ai-prompts">
+        <div class="ai-prompt">What parameters should be monitored after increasing furosemide in a patient with CKD Stage 3b?</div>
+        <div class="ai-prompt">What is the AKI risk threshold for holding metformin during acute diuresis?</div>
+        <div class="ai-prompt">Make my note more concise</div>
+      </div>
+
+    </div>
+
+    <div class="ai-input-bar">
+      <div class="ai-encounter-tag"><div class="ai-encounter-dot"></div>Current Encounter</div>
+      <div class="ai-input-row">
+        <input type="text" placeholder="Type a prompt to edit your note or ask a clinical question." />
+        <button style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:16px;">➤</button>
+      </div>
+      <div class="ai-disclaimer">Abridge AI is a supplemental clinical decision support and editing tool. Please independently review all generated content. <a href="#" style="color:#9ca3af">Learn more.</a></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Step bar -->
+<div class="step-bar" id="step-bar">
+  <div class="step-dot" id="dot1"></div>
+  <span id="step-label">Pro forma 837P generated</span>
+  <div class="step-dot" id="dot2"></div>
+  <div class="step-dot" id="dot3"></div>
+</div>
+
+<script>
+  function startAnalysis() {
+    document.getElementById('trigger-wrap').style.display = 'none';
+
+    const stepBar = document.getElementById('step-bar');
+    stepBar.classList.add('visible');
+    document.getElementById('step-label').textContent = 'Pro forma 837P generated from encounter';
+    document.getElementById('dot1').className = 'step-dot done';
+    document.getElementById('dot2').className = 'step-dot active';
+
+    setTimeout(() => {
+      document.getElementById('ct-checking').classList.add('visible');
+      document.getElementById('step-label').textContent = 'CignaTRUE adjudication running…';
+      document.getElementById('dot2').className = 'step-dot done';
+      document.getElementById('dot3').className = 'step-dot active';
+    }, 1200);
+
+    setTimeout(() => {
+      document.getElementById('ct-checking').classList.remove('visible');
+      document.getElementById('step-label').textContent = 'Applying coding guidance…';
+
+      const cdsSection = document.getElementById('cds-section');
+      cdsSection.style.display = 'block';
+
+      setTimeout(() => {
+        document.getElementById('cds-1').classList.add('visible');
+      }, 100);
+
+      setTimeout(() => {
+        document.getElementById('cds-header-1').className = 'cds-header applied';
+        document.getElementById('cds-badge-1').className = 'cds-badge applied';
+        document.getElementById('cds-badge-1').textContent = '✓ Applied';
+        const ckd = document.getElementById('ckd-code');
+        ckd.textContent = 'N18.32 — CKD Stage 3b (eGFR 30–44 mL/min/1.73m²)';
+        ckd.className = 'note-tag applied';
+      }, 1000);
+
+      setTimeout(() => {
+        document.getElementById('cds-2').classList.add('visible');
+      }, 1400);
+
+      setTimeout(() => {
+        document.getElementById('cds-header-2').className = 'cds-header applied';
+        document.getElementById('cds-badge-2').className = 'cds-badge applied';
+        document.getElementById('cds-badge-2').textContent = '✓ Applied';
+        const em = document.getElementById('em-code');
+        em.textContent = '99215';
+        em.className = 'note-tag applied';
+      }, 2300);
+
+      setTimeout(() => {
+        document.getElementById('step-label').textContent = 'One documentation item requires your input';
+        document.getElementById('dot3').className = 'step-dot done';
+
+        const actionSection = document.getElementById('ct-action-section');
+        actionSection.style.display = 'block';
+
+        document.getElementById('monitoring-note').innerHTML = '<span style="background:#fee2e2;border-radius:2px;padding:0 3px;font-size:11.5px;color:#991b1b;" id="monitoring-placeholder">⚠ Renal monitoring rationale not documented</span><br><br>';
+
+        setTimeout(() => {
+          document.getElementById('ct-action-card').classList.add('visible');
+        }, 200);
+      }, 3200);
+
+    }, 3800);
+  }
+
+  function onCheck() {
+    const all = ['chk1','chk2','chk3'].every(id => document.getElementById(id).checked);
+    const btn = document.getElementById('ct-btn');
+    btn.disabled = !all;
+    btn.classList.toggle('ready', all);
+    ['1','2','3'].forEach(n => {
+      const chk = document.getElementById('chk' + n);
+      document.getElementById('chk-wrap-' + n).classList.toggle('checked', chk.checked);
+    });
+  }
+
+  function resolveAction() {
+    const btn = document.getElementById('ct-btn');
+    const btnText = document.getElementById('ct-btn-text');
+    btn.disabled = true;
+    btnText.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,.3);border-top-color:#fff;width:11px;height:11px;"></span> Confirming…';
+
+    setTimeout(() => {
+      const placeholder = document.getElementById('monitoring-placeholder');
+      if (placeholder) {
+        placeholder.outerHTML = '<span style="background:#d1fae5;border-radius:2px;padding:0 3px;font-size:11.5px;color:#065f46;">✓ Serial creatinine and BMP ordered; renal function to be monitored q12h during IV diuresis given CKD Stage 3b baseline.</span>';
+      }
+    }, 900);
+
+    setTimeout(() => {
+      document.getElementById('ct-action-header').className = 'ct-action-header resolved';
+      document.getElementById('ct-action-badge').className = 'ct-action-badge clean';
+      document.getElementById('ct-action-badge').textContent = '✓ RESOLVED';
+      btnText.textContent = '✓ Confirmed';
+      document.getElementById('ct-success').style.display = 'flex';
+      document.getElementById('step-label').textContent = '✓ Claim ready — all items resolved';
+    }, 2000);
+  }
+</script>
+</body>
+</html>
